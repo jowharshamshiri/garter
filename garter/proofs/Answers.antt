@@ -1,0 +1,18 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The goals of reading that the default tactic leaves: each is one step of the model.
+from RattleGenerated.Prelude use ThisTarget
+mod Answers ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use ◌-◌
+from Rattle.garter.crate.needs use read_u64-loop-count-preserved-goal, read_u64-returns-then-byte-lt128-goal
+from Rattle.garter.crate.proofs.Steps use get-last, get-next, no-overflow, seven-bits
+
+pub read_u64-returns-then-byte-lt128 {𝓁} : read_u64-returns-then-byte-lt128-goal {𝓁}
+read_u64-returns-then-byte-lt128 known = let at = known.loop-count in
+  grind (get-last at.count at.value at.weight known.element-rest.value at.rest.now, no-overflow at.count at.value known.element-rest.value)
+
+pub read_u64-loop-count-preserved {𝓁} : read_u64-loop-count-preserved-goal {𝓁}
+read_u64-loop-count-preserved known = let at = known.loop-count in
+  grind (get-next at.count at.value at.weight known.element-rest.value at.rest.now, seven-bits at.count at.value (known.element-rest.value - 128))

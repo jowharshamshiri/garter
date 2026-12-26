@@ -1,0 +1,73 @@
+// Copyright 2026 Bahram Joharshamshiri
+// SPDX-License-Identifier: Apache-2.0
+
+//! Whole numbers in LEB128, the variable-length form of WebAssembly and DWARF: seven bits in each byte, the
+//! lowest first, and the high bit set on every byte but the last. A number below 128 takes one byte, and a
+//! `u64` at most ten.
+//!
+//! `write_u64` and `read_u64` are proved to compute the model of `specs/Leb128.antt`, and `lemmas/` proves
+//! that reading what was written gives the number back, whatever follows it, and that no fewer bytes read as it.
+
+#![targets("x86_64-linux")]
+
+/// The most bytes that a `u64` takes.
+pub const MAX_BYTES: usize = 10;
+
+/// Why no number could be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    /// The bytes end before the number does: more of them may complete it.
+    CutOff,
+    /// The number has more than ten bytes, or does not fit in a `u64`. No further byte mends it.
+    TooLong,
+}
+
+/// Adds `value` at the end of `out`, in as few bytes as it can have.
+#[total]
+pub fn write_u64(value: u64, out: &mut Vec<u8>)
+    ensures { out.new ≡ out.old ++ specs.written value }
+{
+    let mut rest = value;
+    while rest >= 128 {
+        out.push((rest % 128) as u8 + 128);
+        rest = rest / 128;
+    }
+    out.push(rest as u8);
+}
+
+/// The number at the start of `bytes`, and how many bytes it has. What follows it is not looked at.
+///
+/// A number may have more bytes than it needs, up to ten: `[0x80, 0x00]` is 0, as WebAssembly and DWARF have it.
+#[total]
+pub fn read_u64(bytes: &[u8]) -> Result<(u64, usize), ReadError>
+    ensures { result ≡ specs.read bytes.now }
+{
+    let mut rest = bytes;
+    let mut value: u64 = 0;
+    let mut weight: u64 = 1;
+    let mut count: usize = 0;
+    while count < 9 {
+        if rest.len() == 0 {
+            return Err(ReadError::CutOff);
+        }
+        let byte = rest[0];
+        if byte < 128 {
+            return Ok((value + byte as u64 * weight, count + 1));
+        }
+        value = value + (byte - 128) as u64 * weight;
+        weight = weight * 128;
+        count = count + 1;
+        rest = rest.split_at(1).1;
+    }
+    // The tenth byte has the highest bit alone.
+    if rest.len() == 0 {
+        return Err(ReadError::CutOff);
+    }
+    if rest[0] > 1 {
+        return Err(ReadError::TooLong);
+    }
+    Ok((value + rest[0] as u64 * weight, 10))
+}
+
+#[cfg(test)]
+mod tests;

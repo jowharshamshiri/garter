@@ -1,0 +1,15 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.garter.crate.proofs.Steps use no-overflow, seven-bits, weight-most
+from Rattle.garter.specs.Lemmas.Roundtrip use written-step
+from std.List use append-nil, append_assoc
+
+pub mod Answers
+pub mod Steps
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, written-step, weight-most, seven-bits, no-overflow)

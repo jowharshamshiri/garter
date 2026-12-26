@@ -1,0 +1,94 @@
+// Copyright 2026 Bahram Joharshamshiri
+// SPDX-License-Identifier: Apache-2.0
+
+use super::*;
+
+fn written(value: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_u64(value, &mut out);
+    out
+}
+
+#[test]
+fn writes_what_the_standards_show() {
+    // The examples of DWARF 5, table 7.7, and WebAssembly's zero.
+    assert!(written(0) == [0x00].to_vec());
+    assert!(written(2) == [0x02].to_vec());
+    assert!(written(127) == [0x7f].to_vec());
+    assert!(written(128) == [0x80, 0x01].to_vec());
+    assert!(written(129) == [0x81, 0x01].to_vec());
+    assert!(written(12857) == [0xb9, 0x64].to_vec());
+    assert!(written(624485) == [0xe5, 0x8e, 0x26].to_vec());
+}
+
+#[test]
+fn writes_after_what_is_there() {
+    let mut out = [7u8].to_vec();
+    write_u64(300, &mut out);
+    write_u64(1, &mut out);
+    assert!(out == [7, 0xac, 0x02, 1].to_vec());
+}
+
+/// The least number of each length, from one byte to ten, and the greatest.
+const LEAST: [u64; 10] = [
+    0,
+    128,
+    16384,
+    2097152,
+    268435456,
+    34359738368,
+    4398046511104,
+    562949953421312,
+    72057594037927936,
+    9223372036854775808,
+];
+const GREATEST: [u64; 10] = [
+    127,
+    16383,
+    2097151,
+    268435455,
+    34359738367,
+    4398046511103,
+    562949953421311,
+    72057594037927935,
+    9223372036854775807,
+    18446744073709551615,
+];
+
+#[test]
+fn reads_back_the_least_and_the_greatest_of_every_length() {
+    let mut i = 0;
+    while i < 10 {
+        for value in [LEAST[i], GREATEST[i]] {
+            let mut bytes = written(value);
+            assert!(bytes.len() == i + 1);
+            assert!(read_u64(&bytes[..i]) == Err(ReadError::CutOff));
+            assert!(read_u64(&bytes) == Ok((value, i + 1)));
+            bytes.push(0xff);
+            assert!(read_u64(&bytes) == Ok((value, i + 1)));
+        }
+        i += 1;
+    }
+}
+
+#[test]
+fn says_that_a_number_is_cut_off() {
+    assert!(read_u64(&[]) == Err(ReadError::CutOff));
+    assert!(read_u64(&[0x80]) == Err(ReadError::CutOff));
+    assert!(read_u64(&[0xff; 9]) == Err(ReadError::CutOff));
+}
+
+#[test]
+fn says_that_a_number_is_too_long() {
+    // One more than the greatest u64, a tenth byte that goes on, and an eleventh.
+    assert!(read_u64(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02]) == Err(ReadError::TooLong));
+    assert!(read_u64(&[0xff; 10]) == Err(ReadError::TooLong));
+    assert!(read_u64(&[0x80; 11]) == Err(ReadError::TooLong));
+}
+
+#[test]
+fn takes_a_number_with_more_bytes_than_it_needs() {
+    assert!(read_u64(&[0x80, 0x00]) == Ok((0, 2)));
+    assert!(read_u64(&[0x83, 0x80, 0x00, 0x05]) == Ok((3, 3)));
+    assert!(read_u64(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00]) == Ok((0, 10)));
+}

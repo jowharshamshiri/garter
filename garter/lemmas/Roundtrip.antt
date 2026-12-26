@@ -1,0 +1,27 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Reading what was written for a u64 gives that number and the length of what was written, whatever follows it.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, Ok, [], length, refl, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌, ◌∷◌, ◌≡◌
+from Rattle.garter.specs.Leb128 use ended, get, limit, put, read, weight_after, written
+from std.Path use ap
+
+-- More room than a number needs changes nothing.
+pub put-more : (more n : ℕ) → n < weight_after (suc more) → put (suc more) n ≡ put (suc (suc more)) n
+put-more zero n below = grind
+put-more (suc more) n below = grind (put-more more (n / 128) (omega below))
+
+-- A number of more than one byte is its lowest seven bits, marked, and then the rest of it.
+pub written-step : (n : ℕ) → n < limit → 128 ≤ n → written n ≡ (n % 128 + 128) ∷ written (n / 128)
+written-step n fits large = grind (put-more 8 (n / 128) (omega fits))
+
+pub get-put : (more n value weight count : ℕ) → (rest : List ℕ) →
+  n < weight_after (suc more) → value + n * weight < limit →
+  get (suc more) value weight count (put (suc more) n ++ rest) ≡ Ok (value + n * weight , count + length (put (suc more) n))
+get-put zero n value weight count rest below fits = grind
+get-put (suc more) n value weight count rest below fits = grind (get-put more (n / 128))
+
+pub read-written : (n : ℕ) → (rest : List ℕ) → n < limit → read (written n ++ rest) ≡ Ok (n , length (written n))
+read-written n rest fits = grind (get-put 9 n 0 1 0 rest (omega fits) (omega fits))

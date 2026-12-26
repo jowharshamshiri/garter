@@ -1,0 +1,7 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+pub mod Roundtrip
+
+-- No bytes that read as a number are fewer than those written for it.
+pub mod Shortest

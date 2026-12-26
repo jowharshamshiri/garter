@@ -1,0 +1,12 @@
+"""Whole numbers in LEB128 for Rattle."""
+
+module(
+    name = "garter",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = ".cache/rattle",  # A link to Rattle, built from source: see the README.
+)

@@ -1,0 +1,56 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What each step of reading rests on: nothing overflows in the first nine bytes, and the model goes on as the loop does.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, Ok, Some, [], drop, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌∷◌, ◌≡◌
+from Rattle.garter.specs.Leb128 use get, limit, weight_after
+from native.List use get_elem?
+
+pub times-most : (a b weight : ℕ) → a ≤ b → a * weight ≤ b * weight
+times-most a b zero below = omega
+times-most a b (suc weight) below = grind (times-most a b weight below)
+
+-- Before the tenth byte, a one counts at most 2 ^ 56.
+pub weight-most : (count : ℕ) → count < 9 → weight_after count ≤ 72057594037927936
+weight-most zero _ = omega
+weight-most (suc zero) _ = omega
+weight-most (suc (suc zero)) _ = omega
+weight-most (suc (suc (suc zero))) _ = omega
+weight-most (suc (suc (suc (suc zero)))) _ = omega
+weight-most (suc (suc (suc (suc (suc zero))))) _ = omega
+weight-most (suc (suc (suc (suc (suc (suc zero)))))) _ = omega
+weight-most (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = omega
+weight-most (suc (suc (suc (suc (suc (suc (suc (suc zero)))))))) _ = omega
+weight-most (suc (suc (suc (suc (suc (suc (suc (suc (suc _))))))))) below = omega below
+
+-- Seven more bits stay below what a one counts in the byte after them.
+pub seven-bits : (count value bits : ℕ) → count < 9 → value < weight_after count → bits < 128 →
+  value + bits * weight_after count < weight_after count * 128
+seven-bits count value bits early below few =
+  omega (below, times-most bits 127 (weight_after count) (omega few))
+
+pub no-overflow : (count value bits : ℕ) → count < 9 → value < weight_after count → bits < 128 →
+  value + bits * weight_after count < 9223372036854775809
+no-overflow count value bits early below few =
+  omega (seven-bits count value bits early below few, weight-most count early)
+
+-- A list that has a first item is that item before the others.
+pub first-then : (bytes : List ℕ) (byte : ℕ) → get_elem? bytes 0 ≡ Some byte → bytes ≡ byte ∷ drop 1 bytes
+first-then [] byte is = grind
+first-then (_ ∷ _) byte is = grind
+
+room : (count : ℕ) → count < 9 → 10 - count ≡ suc (10 - (count + 1))
+room count early = omega early
+
+-- A byte that ends its number.
+pub get-last : (count value weight byte : ℕ) (bytes : List ℕ) → count < 9 → get_elem? bytes 0 ≡ Some byte → byte < 128 →
+  value + byte * weight < limit → get (10 - count) value weight count bytes ≡ Ok (value + byte * weight , count + 1)
+get-last count value weight byte bytes early first ends fits = grind (room count early, first-then bytes byte first)
+
+-- A byte that does not.
+pub get-next : (count value weight byte : ℕ) (bytes : List ℕ) → count < 9 → get_elem? bytes 0 ≡ Some byte → 128 ≤ byte →
+  get (10 - count) value weight count bytes ≡
+    get (10 - (count + 1)) (value + (byte - 128) * weight) (weight * 128) (count + 1) (drop 1 bytes)
+get-next count value weight byte bytes early first goes_on = grind (room count early, first-then bytes byte first)

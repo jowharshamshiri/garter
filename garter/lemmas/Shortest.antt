@@ -1,0 +1,43 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- A number is written in as few bytes as it can have: no bytes that read as it are fewer.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, Ok, [], length, ℕ, ⊤, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌, ◌∷◌, ◌≡◌
+from Rattle.garter.specs.Leb128 use get, put, read, weight_after, written
+
+-- Each number is a byte.
+abbrev pub AreBytes : List ℕ → Type 0
+AreBytes [] = ⊤
+AreBytes (byte ∷ rest) = (byte < 256) × AreBytes rest
+
+pub put-most : (room n : ℕ) → length (put room n) ≤ room
+put-most zero n = grind
+put-most (suc room) n = grind (put-most room (n / 128))
+
+-- A number below what a one counts after so many bytes takes at most that many.
+pub put-within : (room n bytes : ℕ) → n < weight_after (suc bytes) → length (put room n) ≤ suc bytes
+put-within zero n bytes below = grind
+put-within (suc room) n zero below = grind
+put-within (suc room) n (suc bytes) below = grind (put-within room (n / 128) bytes (omega below))
+
+grows : (byte weight : ℕ) → byte < 128 → byte * weight + weight ≤ 128 * weight
+grows byte zero few = omega
+grows byte (suc weight) few = grind (grows byte weight few)
+
+-- What so many bytes give is below what a one counts after them.
+pub get-within : (room value weight count : ℕ) (bytes : List ℕ) (n end : ℕ) → AreBytes bytes →
+  get room value weight count bytes ≡ Ok (n , end) →
+  (count < end) × (n + weight ≤ value + weight * weight_after (end - count))
+get-within zero value weight count bytes n end fits is = grind
+get-within (suc room) value weight count [] n end fits is = grind
+get-within (suc room) value weight count (byte ∷ rest) n end fits is =
+  grind (grows byte weight, grows (byte - 128) weight,
+    get-within room (value + (byte - 128) * weight) (weight * 128) (count + 1) rest n end fits.1)
+
+pub written-shortest : (bytes : List ℕ) (n count : ℕ) → AreBytes bytes → read bytes ≡ Ok (n , count) →
+  length (written n) ≤ count
+written-shortest bytes n zero fits is = grind (get-within 10 0 1 0 bytes n 0 fits is)
+written-shortest bytes n (suc count) fits is =
+  put-within 10 n count (grind (get-within 10 0 1 0 bytes n (suc count) fits is))

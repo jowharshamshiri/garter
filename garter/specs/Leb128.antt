@@ -1,0 +1,46 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The model of LEB128. Bytes are a list of numbers. A byte below 128 ends its number; any other holds its value
+-- less 128, and the rest of the number, which counts 128 times as much, follows.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Err, List, Ok, Result, [], cond, ltb, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌∷◌
+from Rattle.garter.types use CutOff, ReadError, TooLong
+
+-- One more than the greatest u64.
+abbrev pub limit : ℕ
+limit = 18446744073709551616
+
+-- A number in at most so many bytes.
+abbrev pub put : ℕ → ℕ → List ℕ
+put zero _ = []
+put (suc more) n = cond (ltb n 128) (n ∷ []) ((n % 128 + 128) ∷ put more (n / 128))
+
+-- A u64 in as few bytes as it can have: ten are enough for each.
+abbrev pub written : ℕ → List ℕ
+written n = put 10 n
+
+-- A number whose last byte is read: whether it fits, and how many bytes it has.
+abbrev pub ended : ℕ → ℕ → Result (ℕ × ℕ) ReadError
+ended value count = cond (ltb value limit) (Ok (value , count)) (Err TooLong)
+
+-- Reads on, with at most so many bytes to come: `value` is what the `count` bytes before give, and a one in the
+-- next byte counts `weight`.
+abbrev pub get : ℕ → ℕ → ℕ → ℕ → List ℕ → Result (ℕ × ℕ) ReadError
+get zero _ _ _ _ = Err TooLong
+get (suc _) _ _ _ [] = Err CutOff
+get (suc more) value weight count (byte ∷ rest) =
+  cond (ltb byte 128)
+    (ended (value + byte * weight) (count + 1))
+    (get more (value + (byte - 128) * weight) (weight * 128) (count + 1) rest)
+
+-- The u64 at the start of the bytes, and how many bytes it has.
+abbrev pub read : List ℕ → Result (ℕ × ℕ) ReadError
+read bytes = get 10 0 1 0 bytes
+
+-- What a one counts in the byte after so many.
+abbrev pub weight_after : ℕ → ℕ
+weight_after zero = 1
+weight_after (suc count) = weight_after count * 128

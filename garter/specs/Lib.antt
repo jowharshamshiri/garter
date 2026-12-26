@@ -1,0 +1,9 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The model of LEB128, which the contracts name.
+pub mod Leb128
+pub from Rattle.garter.specs.Leb128 use ended, get, limit, put, read, weight_after, written
+
+-- What the model gives: reading what was written gives the number back.
+pub mod Lemmas

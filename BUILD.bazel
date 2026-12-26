@@ -1,0 +1,5 @@
+alias(
+    name = "garter",
+    actual = "//garter",
+    visibility = ["//visibility:public"],
+)

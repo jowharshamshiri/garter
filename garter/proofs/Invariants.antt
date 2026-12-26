@@ -1,0 +1,25 @@
+-- Copyright 2026 Bahram Joharshamshiri
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.garter.crate.given use read_u64-given, write_u64-given
+from Rattle.garter.specs.Leb128 use get, read, weight_after, written
+from RattleGenerated.Prelude use length, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+
+-- What is written so far, followed by the rest of the number, is the whole of it.
+abbrev pub write_u64 {𝓁} : write_u64-given {𝓁, _}
+write_u64 = record {
+  loop-rest = λ now. (now.out.old ++ written now.rest ≡ now.args.out.old ++ written now.value) × (now.rest ≤ now.value);
+  loop-rest-measure = λ now. now.rest;
+}
+
+-- Reading on from here gives what reading from the start does.
+abbrev pub read_u64 {𝓁} : read_u64-given {𝓁, _}
+read_u64 = record {
+  loop-count = λ now.
+    (get (10 - now.count) now.value now.weight now.count now.rest.now ≡ read now.bytes.now) ×
+    (now.weight ≡ weight_after now.count) × (now.value < now.weight) × (now.count ≤ 9);
+  loop-count-measure = λ now. 9 - now.count;
+}
