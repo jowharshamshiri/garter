@@ -8,8 +8,6 @@
 //! `write_u64` and `read_u64` are proved to compute the model of `specs/Leb128.antt`, and `lemmas/` proves
 //! that reading what was written gives the number back, whatever follows it, and that no fewer bytes read as it.
 
-#![targets("x86_64-linux")]
-
 /// The most bytes that a `u64` takes.
 pub const MAX_BYTES: usize = 10;
 
